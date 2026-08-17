@@ -209,29 +209,40 @@ async function getGames(env) {
   const now = Date.now();
 
   for (const key of list.keys) {
-    const data = await env.ACTIVE_GAMES.get(key.name, "json");
+    const data = await env.ACTIVE_GAMES.get(
+      key.name,
+      "json"
+    );
 
     if (!data) {
       continue;
     }
 
-    /*
-     * 실제 서비스상 TTL은 12초로 취급.
-     *
-     * Cloudflare KV 자체 TTL은 60초이지만
-     * expiresAt을 이용해서 12초가 지나면
-     * 프론트엔드에 반환하지 않는다.
-     */
-
-    if (
-      !data.expiresAt ||
-      now >= Number(data.expiresAt)
-    ) {
-      continue;
-    }
+    data.online =
+      data.expiresAt &&
+      now < Number(data.expiresAt);
 
     games.push(data);
   }
+
+  games.sort((a, b) => {
+
+    if (a.online !== b.online) {
+      return b.online - a.online;
+    }
+
+    return (
+      Number(b.playing || 0) -
+      Number(a.playing || 0)
+    );
+  });
+
+  return json({
+    games,
+    count: games.length,
+    timestamp: now,
+  });
+}
 
   games.sort((a, b) => {
     return Number(b.playing || 0) - Number(a.playing || 0);
