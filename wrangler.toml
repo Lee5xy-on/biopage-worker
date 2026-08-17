@@ -4,8 +4,8 @@ compatibility_date = "2026-08-17"
 
 [[kv_namespaces]]
 binding = "ACTIVE_GAMES"
-id = "여기에_ACTIVE_GAMES_KV_ID"
+id = "429b509bdd0d44bda9c0da9bd2398f6b"
 
 [[kv_namespaces]]
 binding = "GAME_CACHE"
-id = "여기에_GAME_CACHE_KV_ID"
+id = "c44889de3c724e50bba8fc5c4a96df5e"
