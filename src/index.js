@@ -247,46 +247,87 @@ async function getGames(env) {
 
 async function fetchRobloxGame(placeId) {
   /*
-   * PlaceId → UniverseId / 게임 이름
-   *
-   * Roblox의 games API를 사용한다.
+   * 1. PlaceId → UniverseId
    */
 
-  const placeResponse = await fetch(
-    `https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeId}`,
+  const universeResponse = await fetch(
+    `https://apis.roblox.com/universes/v1/places/${placeId}/universe`,
     {
+      method: "GET",
       headers: {
-        Accept: "application/json",
+        "Accept": "application/json",
       },
     }
   );
 
-  if (!placeResponse.ok) {
+  if (!universeResponse.ok) {
+    const text = await universeResponse.text();
+
     console.error(
-      "Roblox place API:",
-      placeResponse.status,
-      await placeResponse.text()
+      "[Roblox] Universe API 오류:",
+      universeResponse.status,
+      text
     );
 
     return null;
   }
 
-  const placeData = await placeResponse.json();
+  const universeData = await universeResponse.json();
 
-  if (!Array.isArray(placeData) || !placeData[0]) {
+  const universeId = Number(universeData?.universeId);
+
+  if (!Number.isInteger(universeId) || universeId <= 0) {
+    console.error(
+      "[Roblox] UniverseId를 찾을 수 없습니다:",
+      universeData
+    );
+
     return null;
   }
 
-  const place = placeData[0];
-
-  const universeId = Number(place.universeId);
-
-  if (!universeId) {
-    return null;
-  }
 
   /*
-   * 게임 아이콘.
+   * 2. UniverseId → 게임 정보
+   */
+
+  const gameResponse = await fetch(
+    `https://games.roblox.com/v1/games?universeIds=${universeId}`,
+    {
+      method: "GET",
+      headers: {
+        "Accept": "application/json",
+      },
+    }
+  );
+
+  if (!gameResponse.ok) {
+    const text = await gameResponse.text();
+
+    console.error(
+      "[Roblox] Game API 오류:",
+      gameResponse.status,
+      text
+    );
+
+    return null;
+  }
+
+  const gameData = await gameResponse.json();
+
+  const game = gameData?.data?.[0];
+
+  if (!game) {
+    console.error(
+      "[Roblox] 게임 정보를 찾을 수 없습니다:",
+      universeId
+    );
+
+    return null;
+  }
+
+
+  /*
+   * 3. 게임 아이콘
    */
 
   let icon = null;
@@ -295,8 +336,9 @@ async function fetchRobloxGame(placeId) {
     const iconResponse = await fetch(
       `https://thumbnails.roblox.com/v1/games/icons?universeIds=${universeId}&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false`,
       {
+        method: "GET",
         headers: {
-          Accept: "application/json",
+          "Accept": "application/json",
         },
       }
     );
@@ -307,20 +349,40 @@ async function fetchRobloxGame(placeId) {
       icon =
         iconData?.data?.[0]?.imageUrl ??
         null;
+    } else {
+      console.error(
+        "[Roblox] Thumbnail API 오류:",
+        iconResponse.status,
+        await iconResponse.text()
+      );
     }
   } catch (error) {
-    console.error("Roblox thumbnail API error:", error);
+    console.error(
+      "[Roblox] Thumbnail 요청 실패:",
+      error
+    );
   }
 
+
+  /*
+   * 4. 캐시할 정보 반환
+   */
+
   return {
-    placeId,
-    universeId,
-    name: place.name || "Unknown Game",
-    icon,
+    placeId: placeId,
+    universeId: universeId,
+
+    name: game.name || "Unknown Game",
+
+    icon: icon,
+
+    /*
+     * 최초 조회 때 얻은 동접자도 같이 반환.
+     * 이후 heartbeat에서는 별도로 갱신한다.
+     */
+    playing: Number(game.playing || 0),
   };
 }
-
-
 /* =========================================================
    ROBLOX PLAYING COUNT
 ========================================================= */
