@@ -1,0 +1,11 @@
+name = "roblox-server-status"
+main = "src/index.js"
+compatibility_date = "2026-08-17"
+
+[[kv_namespaces]]
+binding = "ACTIVE_GAMES"
+id = "여기에_ACTIVE_GAMES_KV_ID"
+
+[[kv_namespaces]]
+binding = "GAME_CACHE"
+id = "여기에_GAME_CACHE_KV_ID"
