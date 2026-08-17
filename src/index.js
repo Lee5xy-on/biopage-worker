@@ -167,20 +167,23 @@ async function heartbeat(request, env) {
    * -------------------------------------------------------
    */
 
+const now = Date.now();
+
   const activeData = {
     placeId: cachedGame.placeId,
     universeId: cachedGame.universeId,
     name: cachedGame.name,
     icon: cachedGame.icon,
     playing,
-    lastHeartbeat: Date.now(),
+    lastHeartbeat: now,
+    expiresAt: now + 12000,
   };
 
   await env.ACTIVE_GAMES.put(
     activeKey,
     JSON.stringify(activeData),
     {
-      expirationTtl: ACTIVE_TTL,
+      expirationTtl: 60,
     }
   );
 
@@ -203,6 +206,7 @@ async function getGames(env) {
   });
 
   const games = [];
+  const now = Date.now();
 
   for (const key of list.keys) {
     const data = await env.ACTIVE_GAMES.get(key.name, "json");
@@ -212,22 +216,22 @@ async function getGames(env) {
     }
 
     /*
-     * KV TTL이 만료되기 직전/직후의 경계에서
-     * 오래된 데이터가 잠깐 보이는 것을 방지한다.
+     * 실제 서비스상 TTL은 12초로 취급.
+     *
+     * Cloudflare KV 자체 TTL은 60초이지만
+     * expiresAt을 이용해서 12초가 지나면
+     * 프론트엔드에 반환하지 않는다.
      */
 
-    const age = Date.now() - Number(data.lastHeartbeat || 0);
-
-    if (age > ACTIVE_TTL * 1000) {
+    if (
+      !data.expiresAt ||
+      now >= Number(data.expiresAt)
+    ) {
       continue;
     }
 
     games.push(data);
   }
-
-  /*
-   * 동접자 많은 게임부터 정렬
-   */
 
   games.sort((a, b) => {
     return Number(b.playing || 0) - Number(a.playing || 0);
@@ -236,10 +240,9 @@ async function getGames(env) {
   return json({
     games,
     count: games.length,
-    timestamp: Date.now(),
+    timestamp: now,
   });
 }
-
 
 /* =========================================================
    ROBLOX GAME INFORMATION
