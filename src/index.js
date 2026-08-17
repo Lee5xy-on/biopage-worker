@@ -201,28 +201,40 @@ const now = Date.now();
 ========================================================= */
 
 async function getGames(env) {
-  const list = await env.ACTIVE_GAMES.list({
-    prefix: ACTIVE_PREFIX,
+  const cacheList = await env.GAME_CACHE.list({
+    prefix: GAME_PREFIX,
   });
 
-  const games = [];
   const now = Date.now();
+  const games = [];
 
-  for (const key of list.keys) {
-    const data = await env.ACTIVE_GAMES.get(
-      key.name,
-      "json"
-    );
+  for (const key of cacheList.keys) {
 
-    if (!data) {
+    const game =
+      await env.GAME_CACHE.get(
+        key.name,
+        "json"
+      );
+
+    if (!game) {
       continue;
     }
 
-    data.online =
-      data.expiresAt &&
-      now < Number(data.expiresAt);
+    const active =
+      await env.ACTIVE_GAMES.get(
+        `${ACTIVE_PREFIX}${game.placeId}`,
+        "json"
+      );
 
-    games.push(data);
+    game.online =
+      active &&
+      active.expiresAt &&
+      now < active.expiresAt;
+
+    game.playing =
+      active?.playing || 0;
+
+    games.push(game);
   }
 
   games.sort((a, b) => {
@@ -235,17 +247,6 @@ async function getGames(env) {
       Number(b.playing || 0) -
       Number(a.playing || 0)
     );
-  });
-
-  return json({
-    games,
-    count: games.length,
-    timestamp: now,
-  });
-}
-
-  games.sort((a, b) => {
-    return Number(b.playing || 0) - Number(a.playing || 0);
   });
 
   return json({
